@@ -13,7 +13,8 @@
     "portfolio": "node tools/capture-portfolio.mjs",
     "brand-assets": "node tools/brand-assets.mjs",
     "todo": "node tools/todos.mjs",
-    "preview": "node tools/preview.mjs"
+    "preview": "node tools/preview.mjs",
+    "ads": "node tools/ads.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
