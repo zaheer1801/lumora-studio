@@ -94,11 +94,15 @@ the CLI. Push to the default branch and Netlify rebuilds and publishes.
 3. Netlify reads [`netlify.toml`](netlify.toml), so the build command
    (`npm run build`) and publish directory (`out`) are already correct — just
    confirm them.
-4. **Site configuration → Environment variables**, set:
-   `NEXT_PUBLIC_SITE_URL = https://your-real-domain.mu`
-   This drives the canonical URLs, `sitemap.xml`, `robots.txt` and the Open
-   Graph tags. Until the domain is final it falls back to
-   `https://lumorastudio.mu`.
+4. **The domain lives in `netlify.toml`, not the dashboard.** Set
+   `NEXT_PUBLIC_SITE_URL` under `[build.environment]` in that file — it
+   drives the canonical URLs, `sitemap.xml`, `robots.txt` and the Open Graph
+   tags. This is deliberate, not a style choice: a value set here always wins
+   over the same key set through Netlify's UI or API, so setting it in the
+   dashboard instead would silently do nothing. Update it, commit, push —
+   Netlify rebuilds with the new value. It currently points at the live
+   Netlify subdomain rather than a placeholder that resolves nowhere; change
+   it to the final custom domain once one is attached.
 5. **Domain management** → add the domain and let Netlify issue the certificate.
 
 After that, every `git push` to the default branch deploys. Pull requests get
