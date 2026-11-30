@@ -14,7 +14,7 @@
   # the final custom domain once one is attached to the site; until then it
   # points at the actual live Netlify subdomain rather than a placeholder
   # that resolves nowhere.
-  NEXT_PUBLIC_SITE_URL = "https://lumorastudio18.netlify.app"
+  NEXT_PUBLIC_SITE_URL = "https://lumora-studio-mu.netlify.app"
 
 # Next.js fingerprints everything under /_next/static, so it is safe to cache forever.
 [[headers]]
