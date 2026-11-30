@@ -412,7 +412,6 @@ export const proofStats = [
 export const founder = {
   name: "Zaheer Dreepaul",
   role: "Founder, Lumora Studio",
-  // TODO(zaheer): replace public/team/zaheer.jpg with a real photo of you.
   portrait: "/team/zaheer.jpg",
   portraitAlt: "Zaheer Dreepaul, founder of Lumora Studio",
   lead: "Eight years keeping other people's systems running taught me what a business actually needs: something that works on a Sunday night, and someone who picks up when it doesn't.",
