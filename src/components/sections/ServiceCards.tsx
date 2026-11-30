@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Section, SectionHeader, Card } from "@/components/ui/Section";
+import { Section, SectionHeader } from "@/components/ui/Section";
+import { SpotlightCard } from "@/components/ui/SpotlightCard";
 import { RevealGroup, RevealItem } from "@/components/ui/Reveal";
 import { ArrowRightIcon, CalendarIcon, ChatIcon, GlobeIcon } from "@/components/ui/icons";
 import { services } from "@/config/site";
@@ -29,7 +30,7 @@ export function ServiceCards() {
           const Icon = icons[service.slug];
           return (
             <RevealItem as="li" key={service.slug} className="h-full">
-              <Card className="group flex h-full flex-col">
+              <SpotlightCard className="group flex h-full flex-col">
                 <span className="grid h-11 w-11 place-items-center rounded-xl bg-amber/12 ring-1 ring-amber/25">
                   <Icon className="h-5 w-5 text-amber" />
                 </span>
@@ -56,7 +57,7 @@ export function ServiceCards() {
                   How it works
                   <ArrowRightIcon className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
-              </Card>
+              </SpotlightCard>
             </RevealItem>
           );
         })}

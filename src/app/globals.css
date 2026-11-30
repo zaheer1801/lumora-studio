@@ -234,6 +234,30 @@
   align-items: center;
 }
 
+/* A faint dot-grid texture for depth behind hero-weight sections. Paired
+   with a radial mask so it fades out toward the edges rather than cutting
+   off hard — the look several component libraries (shadcn/Aceternity-style
+   marketing blocks) use behind a hero instead of a flat colour. */
+@utility bg-dot-grid {
+  background-image: radial-gradient(
+    color-mix(in srgb, #b8c2d9 22%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+  mask-image: radial-gradient(60% 60% at 50% 35%, black 0%, transparent 75%);
+  -webkit-mask-image: radial-gradient(60% 60% at 50% 35%, black 0%, transparent 75%);
+}
+
+/* Amber gradient numerals — used sparingly, for the handful of real numbers
+   on the site (years in IT, companies supported, live builds). Never used
+   for invented statistics. */
+@utility text-gradient-amber {
+  background-image: linear-gradient(100deg, #ffc357, #f5a623 70%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
 /* ==================================================================
    Keyframes for the pieces that are plain CSS rather than framer-motion
    ================================================================== */

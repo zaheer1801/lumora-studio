@@ -394,6 +394,21 @@ export const security = {
  * Founder
  * ------------------------------------------------------------------ */
 
+/**
+ * A handful of real numbers, reused as a scannable strip near the portfolio.
+ * Every value here already appears as prose elsewhere on the site (the
+ * founder bio, the portfolio count) — this is the same facts restated, not
+ * a new claim. Nothing here is invented, and there is deliberately no
+ * percentage, rating or count that cannot be traced to a sentence on this
+ * page or the about page.
+ */
+export const proofStats = [
+  { value: "8+", label: "years in IT & infrastructure" },
+  { value: "72", label: "companies supported today" },
+  { value: "2", label: "live builds — see them below" },
+  { value: "15", label: "agents led in a telecom ops team" },
+] as const;
+
 export const founder = {
   name: "Zaheer Dreepaul",
   role: "Founder, Lumora Studio",

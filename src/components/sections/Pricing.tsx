@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { Section, SectionHeader, CardLight } from "@/components/ui/Section";
+import { Section, SectionHeader } from "@/components/ui/Section";
+import { SpotlightCardLight } from "@/components/ui/SpotlightCard";
 import { Reveal, RevealGroup, RevealItem } from "@/components/ui/Reveal";
 import { ButtonAnchor, ButtonLink } from "@/components/ui/Button";
 import { CheckIcon, WhatsAppIcon } from "@/components/ui/icons";
@@ -14,7 +15,7 @@ export function PricingPlans({ className }: { className?: string }) {
     <RevealGroup as="ul" className={clsx("grid gap-5 lg:grid-cols-3", className)}>
       {pricing.plans.map((plan) => (
         <RevealItem as="li" key={plan.slug} className="h-full">
-          <CardLight
+          <SpotlightCardLight
             className={clsx(
               "flex h-full flex-col",
               plan.featured &&
@@ -73,7 +74,7 @@ export function PricingPlans({ className }: { className?: string }) {
               <WhatsAppIcon className="h-4.5 w-4.5" />
               {plan.monthly ? "Ask about this plan" : "Get a quote"}
             </ButtonAnchor>
-          </CardLight>
+          </SpotlightCardLight>
         </RevealItem>
       ))}
     </RevealGroup>

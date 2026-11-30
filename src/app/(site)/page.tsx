@@ -30,6 +30,10 @@ function Hero() {
     <Section tone="ink" grain className="overflow-hidden pt-14 sm:pt-20">
       <div
         aria-hidden="true"
+        className="bg-dot-grid pointer-events-none absolute inset-0 opacity-60"
+      />
+      <div
+        aria-hidden="true"
         className="glow-amber pointer-events-none absolute inset-x-0 -top-32 h-[34rem] opacity-90"
       />
 
@@ -138,9 +142,9 @@ export default function HomePage() {
   return (
     <>
       <Hero />
+      <FeaturedWork />
       <Audience />
       <ServiceCards />
-      <FeaturedWork />
       <ChatDemoBand />
       <ProcessBand />
       <PricingPreview />

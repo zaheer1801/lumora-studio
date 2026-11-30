@@ -23,6 +23,7 @@ Other scripts:
 | Command | What it does |
 |---|---|
 | `npm.cmd run build` | Production build → static site in `out/` |
+| `npm.cmd run preview` | Serves that build at http://127.0.0.1:4173, same as Netlify would |
 | `npm.cmd run todo` | Lists every `TODO(zaheer)` still outstanding |
 | `npm.cmd run lint` | ESLint |
 

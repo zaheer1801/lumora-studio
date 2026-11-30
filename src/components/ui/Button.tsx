@@ -26,8 +26,11 @@ const sizes: Record<ButtonSize, string> = {
 };
 
 const variants: Record<ButtonVariant, string> = {
+  // overflow-hidden clips the sheen sweep below. Safe here specifically
+  // because the primary button never has a child meant to poke outside it
+  // (unlike a card with a ribbon badge).
   primary:
-    "bg-amber text-ink shadow-[0_1px_0_0_rgba(255,255,255,0.35)_inset,0_10px_30px_-12px_rgba(245,166,35,0.65)] " +
+    "overflow-hidden bg-amber text-ink shadow-[0_1px_0_0_rgba(255,255,255,0.35)_inset,0_10px_30px_-12px_rgba(245,166,35,0.65)] " +
     "hover:bg-amber-soft hover:shadow-[0_1px_0_0_rgba(255,255,255,0.4)_inset,0_14px_36px_-12px_rgba(245,166,35,0.8)]",
   secondary:
     "border border-[color-mix(in_srgb,#B8C2D9_26%,transparent)] text-white " +
@@ -47,9 +50,24 @@ type CommonProps = {
   arrow?: boolean;
 };
 
-function Inner({ children, arrow }: { children: ReactNode; arrow?: boolean }) {
+function Inner({
+  children,
+  arrow,
+  sheen,
+}: {
+  children: ReactNode;
+  arrow?: boolean;
+  /** The light sweep on hover — primary buttons only. */
+  sheen?: boolean;
+}) {
   return (
     <>
+      {sheen && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -translate-x-full skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
+        />
+      )}
       {/* Children are rendered straight into the flex container rather than
           wrapped in a span. Tailwind's preflight sets `svg { display: block }`,
           so an icon inside a shared inline wrapper breaks the label onto its
@@ -87,7 +105,7 @@ export function ButtonLink({
 }: CommonProps & { href: string } & Omit<ComponentPropsWithoutRef<typeof Link>, "href" | "className" | "children">) {
   return (
     <Link href={href} className={clsx(base, sizes[size], variants[variant], className)} {...rest}>
-      <Inner arrow={arrow}>{children}</Inner>
+      <Inner arrow={arrow} sheen={variant === "primary"}>{children}</Inner>
     </Link>
   );
 }
@@ -114,7 +132,7 @@ export function ButtonAnchor({
       {...(external && isHttp ? { target: "_blank", rel: "noopener noreferrer" } : {})}
       {...rest}
     >
-      <Inner arrow={arrow}>{children}</Inner>
+      <Inner arrow={arrow} sheen={variant === "primary"}>{children}</Inner>
     </a>
   );
 }
@@ -129,7 +147,7 @@ export function Button({
 }: CommonProps & ComponentPropsWithoutRef<"button">) {
   return (
     <button className={clsx(base, sizes[size], variants[variant], className)} {...rest}>
-      <Inner arrow={arrow}>{children}</Inner>
+      <Inner arrow={arrow} sheen={variant === "primary"}>{children}</Inner>
     </button>
   );
 }
