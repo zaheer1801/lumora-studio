@@ -1,0 +1,16 @@
+{
+  "name": "lumora-tools",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Dev-only tooling (Playwright screenshots). Installed separately so it never runs on Netlify.",
+  "scripts": {
+    "audit": "node ../tools/audit.mjs",
+    "shots": "node ../tools/capture-site.mjs",
+    "portfolio": "node ../tools/capture-portfolio.mjs",
+    "lighthouse": "node ../tools/lighthouse.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.1",
+    "sharp": "^0.35.6"
+  }
+}

@@ -1,0 +1,274 @@
+@import "tailwindcss";
+
+/* ==================================================================
+   Lumora Studio — design tokens
+   ------------------------------------------------------------------
+   Colour contrast here was measured, not guessed. The ratios that matter:
+     amber on ink ........ 9.22  AAA
+     amber on navy ....... 8.33  AAA
+     amber on paper ...... 1.89  FAIL  -> never amber text on paper
+     amber-ink on paper .. 5.29  AA    -> the amber-family text for light sections
+     mist on ink ......... 10.46 AAA
+     mist-dim on ink ..... 6.67  AA    -> small secondary labels only
+     slate on paper ...... 8.17  AAA
+     ink on amber ........ 9.22  AAA   -> amber buttons always carry ink text
+   ================================================================== */
+
+@theme {
+  /* --- brand surfaces ------------------------------------------- */
+  --color-ink: #0a1128; /* deepest background: hero, footer */
+  --color-navy: #0f1b3d; /* primary dark surface */
+  --color-navy-raised: #17224a; /* cards on dark */
+  --color-navy-soft: #121c42; /* alternating dark band */
+  --color-paper: #f7f7f5; /* warm off-white light surface */
+  --color-paper-raised: #ffffff;
+  --color-paper-dim: #eeeeea;
+
+  /* --- brand accent --------------------------------------------- */
+  --color-amber: #f5a623;
+  --color-amber-soft: #ffc357;
+  --color-amber-ink: #8b5e04; /* amber-family text, light backgrounds only */
+
+  /* --- text ----------------------------------------------------- */
+  --color-mist: #b8c2d9; /* body text on dark */
+  --color-mist-dim: #8f9aba; /* labels on dark */
+  --color-slate: #3e4a6b; /* body text on paper */
+
+  /* --- type ----------------------------------------------------- */
+  --font-display: var(--font-fraunces), ui-serif, Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
+
+  /* Fluid display scale. Lower bound is the 360px phone, upper the 1440 desktop. */
+  --text-d1: clamp(2.5rem, 1.42rem + 4.8vw, 5.25rem);
+  --text-d1--line-height: 1.02;
+  --text-d1--letter-spacing: -0.028em;
+
+  --text-d2: clamp(2rem, 1.3rem + 3.1vw, 3.75rem);
+  --text-d2--line-height: 1.06;
+  --text-d2--letter-spacing: -0.024em;
+
+  --text-d3: clamp(1.625rem, 1.25rem + 1.65vw, 2.625rem);
+  --text-d3--line-height: 1.12;
+  --text-d3--letter-spacing: -0.02em;
+
+  --text-d4: clamp(1.25rem, 1.08rem + 0.75vw, 1.75rem);
+  --text-d4--line-height: 1.2;
+  --text-d4--letter-spacing: -0.014em;
+
+  --text-lead: clamp(1.0625rem, 1rem + 0.42vw, 1.3125rem);
+  --text-lead--line-height: 1.6;
+
+  /* --- rhythm --------------------------------------------------- */
+  --spacing-section: clamp(4.5rem, 3rem + 6vw, 9rem);
+  --spacing-gutter: clamp(1.25rem, 0.6rem + 2.2vw, 2.5rem);
+
+  /* --- motion --------------------------------------------------- */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ==================================================================
+   Base
+   ================================================================== */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-ink);
+    color: var(--color-mist);
+    font-family: var(--font-sans);
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    color: #fff;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* One visible focus style for the whole site. */
+  :focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  /* In-page anchors land clear of the sticky navbar. */
+  :target {
+    scroll-margin-top: 6rem;
+  }
+
+  ::selection {
+    background-color: var(--color-amber);
+    color: var(--color-ink);
+  }
+
+  /* Honour the OS "reduce motion" setting everywhere, including
+     framer-motion's inline transitions and CSS keyframes. */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ==================================================================
+   Utilities
+   ================================================================== */
+
+@utility container-page {
+  width: 100%;
+  margin-inline: auto;
+  max-width: 78rem;
+  padding-inline: var(--spacing-gutter);
+}
+
+@utility container-prose {
+  width: 100%;
+  margin-inline: auto;
+  max-width: 46rem;
+  padding-inline: var(--spacing-gutter);
+}
+
+/* A soft radial amber bloom. Sits behind hero content, never over text. */
+@utility glow-amber {
+  background-image: radial-gradient(
+    60% 55% at 50% 0%,
+    color-mix(in srgb, #f5a623 22%, transparent) 0%,
+    color-mix(in srgb, #f5a623 7%, transparent) 38%,
+    transparent 72%
+  );
+}
+
+@utility glow-amber-soft {
+  background-image: radial-gradient(
+    70% 60% at 50% 50%,
+    color-mix(in srgb, #f5a623 12%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+/* Film grain: one inline SVG turbulence tile, no network request,
+   at a very low opacity so it reads as texture rather than noise.
+
+   Deliberately NOT `mix-blend-mode: overlay`. The blend mode looks all but
+   identical at 5% opacity on a dark ground, but axe-core applies any blend
+   mode it finds in the stacking context when it composites colours — so with
+   `overlay` set here, every amber button inside a grained section was reported
+   as 1.02:1 contrast (axe was measuring overlay(ink, amber) = #13160b instead
+   of the amber the user actually sees). The real ratio is 9.22:1. */
+@utility grain-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Thin hairline rules that read as drawn lines rather than borders. */
+@utility rule-dark {
+  border-top: 1px solid color-mix(in srgb, #b8c2d9 16%, transparent);
+}
+
+@utility rule-light {
+  border-top: 1px solid color-mix(in srgb, #0f1b3d 12%, transparent);
+}
+
+@utility hairline {
+  border: 1px solid color-mix(in srgb, #b8c2d9 15%, transparent);
+}
+
+@utility hairline-light {
+  border: 1px solid color-mix(in srgb, #0f1b3d 11%, transparent);
+}
+
+/* Glassy card, used sparingly. */
+@utility glass {
+  background-color: color-mix(in srgb, #17224a 70%, transparent);
+  border: 1px solid color-mix(in srgb, #b8c2d9 14%, transparent);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+}
+
+@utility glass-nav {
+  background-color: color-mix(in srgb, #0a1128 80%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* Small uppercase eyebrow label. */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Clears the 44px tap target without extra markup. */
+@utility tap {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ==================================================================
+   Keyframes for the pieces that are plain CSS rather than framer-motion
+   ================================================================== */
+
+@keyframes lumora-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+@keyframes lumora-pulse-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.5;
+  }
+  70%,
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes lumora-spark {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
