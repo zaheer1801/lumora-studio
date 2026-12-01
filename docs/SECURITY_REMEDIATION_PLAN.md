@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Phase** | 5 — Remediation Planning ONLY (Revision 2, addressing independent review feedback) |
+| **Phase** | 5 — Remediation Planning ONLY (Revision 3, addressing four final review points on Revision 2) |
 | **Status** | Awaiting approval. **No code, config, or workflow files have been created or modified under this plan.** |
 | **Branch** | `security-hardening` |
-| **Prior version** | Revision 1 was committed at `ad1dd94`. This revision supersedes it; nothing from Revision 1 was implemented. |
+| **Prior versions** | Revision 1: `ad1dd94`. Revision 2: `616fa19`. This revision supersedes both; nothing from either was implemented. |
 | **Scope boundary** | This document proposes changes. It does not make them. Phase 6 (implementation) begins only after explicit, separate approval. |
 
 ---
@@ -26,6 +26,17 @@ An independent review of Revision 1 found eight issues. Each is addressed below;
 | 8 | Wrong commit reference at the end of the document | Revision 1's closing section stated `security-hardening` "remains at `749080e`" — the commit *before* Revision 1 itself was committed, because the document was written before its own commit hash existed. That's not fixable prospectively; it's fixed by referencing the actual resulting commit retrospectively. | §12 now correctly states that Revision 1 *was* committed as `ad1dd94`, and that this revision creates a new commit on top of it — without guessing this revision's own future hash, for the same reason the original mistake happened. |
 
 Everything **not** listed above (the file inventory shape, LUM-005's conclusion, the manual-configuration items, the explicit non-goals) was not challenged and is carried forward unchanged.
+
+---
+
+## 0a. Revision 3 log — four final review points on Revision 2
+
+| # | Issue raised | Technical reason | Impact on the plan |
+|---|---|---|---|
+| 1 | §4's "does not protect against" list contained a bullet whose own text described a protection, not a gap | The bullet said an injected inline script "would actually be blocked," which is a protection — it had been filed under the wrong heading. Separately, the surrounding text risked reading as a claim of a fully strict CSP. | §4 rewritten: the bullet moved to "protects against," and a new explicit point added that `script-src 'self'` still permits loading any *external script file from the same origin* with no hash check — hash-matching only governs inline `<script>` blocks, so this is not a claim of blanket strictness. |
+| 2 | Evaluate `style-src 'self'; style-src-attr 'unsafe-inline'` in place of blanket `style-src 'self' 'unsafe-inline'` | **Verified before recommending**, not assumed: checked the MDN/`browser-compat-data` project's own compatibility data for `style-src-attr` directly. Supported since Chrome 75 (2019), Firefox 108 (Dec 2022), Safari 15.4 (Mar 2022) — all several years current. The split narrows `'unsafe-inline'` to attributes only, leaving `style-src-elem` to fall back to plain `'self'` (blocking the `<style>`-block injection this site has zero legitimate use for) at no animation/styling cost on any realistically current browser. | §4's policy and `tools/generate-csp-headers.mjs`'s `STATIC_DIRECTIVES` both updated to the narrower split. |
+| 3 | Is `GITHUB_TOKEN` still required with `GITLEAKS_ENABLE_COMMENTS: false`? | **Re-verified against the action's actual bundled source code**, not just its README, since the README-level explanation given in Revision 2 turned out to be incomplete. The token is hard-required, unconditionally, for any `pull_request`-triggered run — to fetch the PR's commit range via the GitHub API, a *different and more fundamental* need than posting a comment. `push`-triggered runs never touch it at all. Since this workflow triggers on both events, removing the token would hard-fail every PR-triggered run. | §5's `GITHUB_TOKEN` explanation rewritten with the verified mechanism; the token stays, for a corrected reason. |
+| 4 | Harden `tools/generate-csp-headers.mjs` against silent failure | A hash-based CSP is only as trustworthy as the extraction behind it. Added: a cross-check that every `<script>` tag in a page is accounted for as either hashed-inline or excluded-external (catches a regex miss); a hard failure if a page has zero inline scripts (every page this project builds is verified to have Next's own hydration scripts, so zero means something broke); and a hard failure if a route from this project's own existing `ROUTES` list (`tools/lib/static-server.mjs`) has no corresponding generated page. | §4's script rewritten with these checks. Still zero new npm dependencies — the one new import is from this project's own existing tooling module, not a package. |
 
 ---
 
@@ -87,8 +98,23 @@ Netlify supports **two separate mechanisms** for custom response headers:
 ### Why this works *especially well* for this specific architecture
 In a server-rendered app, a build-time hash would risk going stale if page content could differ per request. That risk **does not exist here**: this is a static export — what `next build` produces in `out/` is byte-for-byte what Netlify serves, with zero per-request variation (confirmed throughout Phases 1–3: no server, no dynamic rendering). A hash computed once, at build time, from the final HTML file is therefore *guaranteed* to match what's served, for as long as the static-export architecture holds. This is a case where the site's biggest architectural constraint (no server) is also what makes the stronger CSP option safe to rely on.
 
-### What stays the same, and why
-**`style-src` still needs `'unsafe-inline'`.** This wasn't reconsidered because the underlying constraint didn't change: framer-motion sets many *inline style attributes* (confirmed via live inspection: `style="opacity:1"`, `style="animation:lumora-dot 1.25s ease-in-out 0s infinite"`, etc.) with values that differ per element instance and per animation state. CSS Content-Security-Policy hashing applies to `<style>` *elements*, not inline `style=` *attributes* (the newer `'unsafe-hashes'` keyword extends hashing to some inline attributes, but it has inconsistent browser support and its name is a direct admission of the same trade-off — it isn't a meaningfully stronger position to take here). Re-architecting around this would mean moving framer-motion's computed values into dynamically-generated CSS classes, which is a change to the animation system itself, out of scope for a security-hardening pass, and risks the exact kind of visual/behavioral regression this whole engagement is instructed to avoid.
+### `style-src`, narrowed further per the final review (`style-src-attr` vs. blanket `style-src 'unsafe-inline'`)
+
+**The underlying constraint is unchanged**: framer-motion sets many *inline style attributes* (confirmed via live inspection: `style="opacity:1"`, `style="animation:lumora-dot 1.25s ease-in-out 0s infinite"`, etc.) with values that differ per element instance and per animation state, and CSP hashing only covers `<style>` *elements*, not inline `style=` *attributes*. That part of Revision 2 was correct and doesn't change.
+
+**What changes**: CSP Level 3 splits the old blanket `style-src` into `style-src-elem` (governs `<style>` blocks and `<link rel="stylesheet">`) and `style-src-attr` (governs inline `style=` attributes specifically). The proposed policy adopts this split:
+
+```diff
+-style-src 'self' 'unsafe-inline';
++style-src 'self';
++style-src-attr 'unsafe-inline';
+```
+
+With this, `'unsafe-inline'` only ever applies to inline style *attributes* — exactly what framer-motion needs. `style-src-elem` is left unset, which means it **falls back to `style-src 'self'`**, so an injected `<style>` block (which this site has zero legitimate use for — confirmed in Phase 3, zero `<style>` elements exist anywhere) would now actually be blocked. This closes a real gap the blanket policy left open, at zero functional cost, because nothing on the site uses `<style>` blocks today.
+
+**Compatibility, verified rather than assumed** (checked against the MDN/`browser-compat-data` project's own compatibility data for `style-src-attr` before recommending this): supported since **Chrome 75** (2019), **Firefox 108** (December 2022), and **Safari 15.4** (March 2022) — all several years old as of this engagement. The one real risk: a browser *older* than those versions does not recognize `style-src-attr` at all, and for such a browser the directive is treated as absent, meaning it falls back to enforcing base `style-src` — which, under the narrowed policy, is `'self'` with **no** `'unsafe-inline'` — for attributes too, which would actually block the animations in that one old browser. Given the verified version floor is already 4+ years old, and this site's own stack (React 19, Next 16) does not target browsers that old for other reasons, this is judged an acceptable, verified trade-off — not a blind one.
+
+**Recommendation: adopt the narrower policy.** It doesn't break animations or styling for any realistically-current browser (verified above), and it closes a real, zero-cost gap (`<style>`-block injection) that the blanket policy left open for no benefit, since nothing on the site legitimately uses `<style>` blocks.
 
 ### A precedence question that had to be checked, and came back genuinely unresolved
 Netlify's documentation does **not** state what happens if `netlify.toml` and `_headers` both declare the **same** header for the **same** path — and its own guidance for a related scenario explicitly says to remove one source rather than mix them. **Resolution: the two mechanisms will not be asked to do the same job.** `netlify.toml` keeps carrying `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy` (page-independent, unaffected by this change) and will have its CSP line **removed** once `_headers` takes over that one header. `_headers` carries **only** `Content-Security-Policy` (and, during testing, `Content-Security-Policy-Report-Only`), nothing else. Different header names from different sources for the same path is unambiguous; the same header from two sources is the thing being avoided.
@@ -117,6 +143,10 @@ Netlify's documentation does not clearly state whether `_headers` path-matching 
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
+// Reusing this project's own existing route list rather than hardcoding a
+// second one here — one source of truth, same list tools/audit.mjs already
+// drives Playwright from.
+import { ROUTES } from "./lib/static-server.mjs";
 
 const OUT = path.resolve(import.meta.dirname, "..", "out");
 
@@ -129,7 +159,13 @@ const HEADER_NAME = ENFORCE ? "Content-Security-Policy" : "Content-Security-Poli
 
 const STATIC_DIRECTIVES =
   "default-src 'self'; " +
-  "style-src 'self' 'unsafe-inline'; " +
+  // Split per the final review: 'unsafe-inline' now applies only to inline
+  // style ATTRIBUTES (what framer-motion needs). style-src-elem is left
+  // unset, so it falls back to plain 'self' — an injected <style> block
+  // would be blocked, closing a gap the old blanket policy left open for
+  // no reason, since this site has zero legitimate <style> elements.
+  "style-src 'self'; " +
+  "style-src-attr 'unsafe-inline'; " +
   "img-src 'self' data:; " +
   "font-src 'self'; " +
   "connect-src 'self'; " +
@@ -150,27 +186,98 @@ async function* htmlFiles(dir) {
   }
 }
 
+/**
+ * Extracts inline <script> content for one HTML file, and refuses to
+ * proceed silently if anything looks wrong — a CSP header is only as
+ * trustworthy as the hash list behind it, so a build-time mistake here
+ * must fail the build, not ship a weaker-than-intended policy.
+ */
+function extractInlineScripts(html, relPath) {
+  const allOpeningTags = html.match(/<script\b[^>]*>/g) ?? [];
+  const externalTags = allOpeningTags.filter((tag) => /\bsrc\s*=/.test(tag));
+  const inlineMatches = [
+    ...html.matchAll(/<script(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/g),
+  ];
+
+  // Cross-check: every <script> tag in the file must be accounted for as
+  // either "inline" (hashed) or "external" (src=, excluded from hashing —
+  // this is the explicit confirmation that external scripts never end up
+  // in script-src's hash list). If the two counts don't add up to the
+  // total, the regex missed something — fail loudly rather than write an
+  // incomplete policy that might block a legitimate script in enforce mode,
+  // or worse, silently omit a hash and weaken the policy without anyone
+  // noticing.
+  if (inlineMatches.length + externalTags.length !== allOpeningTags.length) {
+    throw new Error(
+      `generate-csp-headers: script-tag accounting mismatch in ${relPath} ` +
+        `(${allOpeningTags.length} <script> tags total, but only matched ` +
+        `${inlineMatches.length} inline + ${externalTags.length} external). ` +
+        `Refusing to write a CSP header that might be missing a required hash.`,
+    );
+  }
+
+  // Every page this project builds is verified (Phase 3/5 of the security
+  // audit) to carry at least Next's own RSC hydration scripts inline.
+  // Zero here means something structural broke -- a Next version change,
+  // a wrong directory, a build that silently produced an empty page -- not
+  // that this particular page is a legitimate exception.
+  if (inlineMatches.length === 0) {
+    throw new Error(
+      `generate-csp-headers: zero inline <script> tags found in ${relPath}. ` +
+        `Every page this project builds is expected to carry Next's own ` +
+        `hydration scripts; finding none means something is wrong.`,
+    );
+  }
+
+  return inlineMatches.map((m) => sha256(m[1]));
+}
+
+const seenRequestPaths = new Set();
 const blocks = [];
+
 for await (const file of htmlFiles(OUT)) {
+  const relPath = path.relative(OUT, file).replace(/\\/g, "/");
   const html = await readFile(file, "utf8");
-  const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
-    .map((m) => sha256(m[1]));
+  const hashes = extractInlineScripts(html, relPath);
   const policy = `script-src 'self' ${hashes.join(" ")}; ${STATIC_DIRECTIVES}`;
 
   // Both path forms, until the live header-matching check (see testing
   // plan) confirms which one Netlify actually applies for this site's
   // trailingSlash:true URLs — see the "second open question" above.
-  const rel = path.relative(OUT, file).replace(/\\/g, "/");
-  const requestPath = "/" + rel.replace(/index\.html$/, "");
-  const filePath = "/" + rel;
+  const requestPath = "/" + relPath.replace(/index\.html$/, "");
+  const filePath = "/" + relPath;
 
+  seenRequestPaths.add(requestPath);
   blocks.push(`${requestPath}\n  ${HEADER_NAME}: ${policy}`);
   if (filePath !== requestPath) blocks.push(`${filePath}\n  ${HEADER_NAME}: ${policy}`);
 }
 
+// Fail the build if a route this project knows about (tools/lib/static-
+// server.mjs's own ROUTES list — the same one tools/audit.mjs already
+// drives Playwright from) has no corresponding generated page. This is
+// what catches "an exported HTML file was missed": a route that failed to
+// build, or a route this script's directory walk somehow skipped, now
+// stops the build instead of silently shipping an incomplete _headers file.
+const expectedPaths = ROUTES.filter((r) => !r.expect404).map((r) => r.path);
+const missing = expectedPaths.filter((p) => !seenRequestPaths.has(p));
+if (missing.length > 0) {
+  throw new Error(
+    `generate-csp-headers: expected a generated page at ${missing.join(", ")} ` +
+      `but found none in out/. The build may have failed silently for this route.`,
+  );
+}
+
 await writeFile(path.join(OUT, "_headers"), blocks.join("\n\n") + "\n");
-console.log(`_headers written: ${blocks.length} path rules, header=${HEADER_NAME}`);
+console.log(
+  `_headers written: ${blocks.length} path rules across ${seenRequestPaths.size} pages, header=${HEADER_NAME}`,
+);
 ```
+
+### Confirming the four hardening requirements explicitly
+- **Fails if exported HTML files are missed**: the `expectedPaths`/`missing` check above, cross-referenced against this project's own existing route list.
+- **Fails if script extraction is malformed**: the `inlineMatches.length + externalTags.length !== allOpeningTags.length` assertion in `extractInlineScripts` — if the regex's negative lookahead ever misses an edge case, the counts stop matching and the build fails instead of shipping a silently-incomplete policy.
+- **External scripts confirmed excluded from inline hashes**: that same assertion is the explicit proof — `externalTags` (anything with `src=`) is counted *separately* from `inlineMatches` and is never passed to `sha256()`; the two are only ever added together for the sanity-check total, never merged into the hash list itself.
+- **No new dependency**: `node:fs/promises`, `node:crypto`, `node:path` (all Node built-ins, unchanged from Revision 2) plus one import from this project's *own* existing `tools/lib/static-server.mjs` — no `npm install` required.
 
 `package.json`:
 ```diff
@@ -190,18 +297,21 @@ console.log(`_headers written: ${blocks.length} path rules, header=${HEADER_NAME
 -    Content-Security-Policy-Report-Only = "..."
 ```
 
-### What this policy does and does not protect against (stated plainly, per your instruction)
+### What this policy does and does not protect against (stated plainly, per your instruction — corrected per the final review)
+
+A heading/content mismatch in the previous revision is fixed here: the point about injected inline scripts being blocked was mis-filed under "does not protect against" when the text describing it said the opposite. It's a protection, so it now sits under "protects against," where it belongs.
 
 **Protects against:**
-- Loading any script from an attacker-controlled external origin (`script-src` has no wildcard host, and now no `'unsafe-inline'` either — only `'self'` plus the exact hashes of this build's own inline scripts).
-- Loading any image, font, or making any network connection to an external origin.
+- **An inline `<script>` tag injected by a future XSS bug.** A newly-injected inline script's content won't match any of the pre-computed hashes in the policy, so the browser refuses to execute it. This is the specific, real improvement over Revision 1's blanket `'unsafe-inline'` for `script-src`.
+- Loading a script from an attacker-controlled **external** (different-origin) domain — no origin outside `'self'` is permitted at all, regardless of hashes.
 - The page being framed by another origin (`frame-ancestors 'self'`), consistent with existing `X-Frame-Options`.
 - A `<base>`-tag injection redirecting where relative URLs resolve.
 - The contact form's `action` being hijacked to submit elsewhere (`form-action 'self'`).
+- Any image, font, or network connection reaching an external origin.
 
-**Does not protect against:**
-- An inline `<script>` tag injected by a future XSS bug — a newly-injected script's content wouldn't match any pre-computed hash, so **it would actually be blocked**, which is the correct behavior and is the specific improvement over Revision 1's `'unsafe-inline'` approach for script-src.
-- Anything achievable purely through inline **style** attributes or CSS (`style-src` remains `'unsafe-inline'`, deliberately, per the constraint above) — CSS-based data exfiltration or UI redressing via injected styles is not mitigated by this policy.
+**Does not protect against — and this is not a claim of a fully strict CSP:**
+- **Loading an *external script file from the same origin* via `<script src="...">`.** `'self'` is a host-based allow rule — it permits *any* script file served from this site's own origin, with no hash check at all (hash-matching in this policy only applies to *inline* `<script>...</script>` blocks, which have no `src` attribute). If an attacker ever found a separate way to get a malicious file hosted at some same-origin path — a different vulnerability class entirely, e.g. a file-write bug, which this static site has no mechanism for today — `'self'` would let a `<script src="/that-path">` tag load it without needing to match anything. This policy is strict against *new inline injection*; it is not a claim that every same-origin script source is individually vetted.
+- Anything achievable purely through inline **style** attributes or CSS (`style-src` — see the revised, narrower proposal below) — CSS-based data exfiltration or UI redressing via injected styles.
 - Any vulnerability in a dependency that doesn't involve the browser enforcing this header at all (e.g., a build-time supply-chain compromise — that's what LUM-004's Gitleaks/Semgrep/`npm audit` are for, a different layer entirely).
 
 ### Testing procedure (unchanged intent, now also verifying the two open questions above)
@@ -224,8 +334,23 @@ Three independent, equally simple options: delete `tools/generate-csp-headers.mj
 - `actions/setup-node`: pinned to `v7.1.0`, SHA `949feb2413d6458794dcd2491c4babbbce0c15c1`.
 - Dependency audit: now two explicit, separately-scoped steps.
 
-### `GITHUB_TOKEN`, documented accurately
-`GITHUB_TOKEN` is **not a secret you create or store**. GitHub automatically generates a short-lived one for every workflow run and exposes it via `secrets.GITHUB_TOKEN`, scoped to that run only. Gitleaks-action uses it for exactly one purpose here: calling GitHub's API to post a comment on a pull request when it finds something. It is unrelated to `GITLEAKS_LICENSE` (a separate, genuinely-optional paid key, required only for *organization*-owned repositories per Gitleaks' own documentation — `zaheer1801/lumora-studio` is a personal-account repository, confirmed in Phase 3, so no license key is needed at all here). Revision 1's claim that the pipeline needs "zero secrets" remains essentially true — `GITHUB_TOKEN` isn't something you configure, it isn't a credential that can leak from *your* side, and no paid/license secret is required for a personal-account repo.
+### `GITHUB_TOKEN` — re-verified against the action's actual source, not just its README, per the final review
+
+The previous wording said the token is used for "exactly one purpose... posting a PR comment." That was **incomplete**, caught correctly by the final review's question. To answer "is it still required with comments disabled?" properly, I fetched `gitleaks-action@v3.0.0`'s actual bundled source (not just its documentation) and read the code path directly:
+
+- For a `push`, `workflow_dispatch`, or `schedule`-triggered run, the action calls a `Scan()` function that runs `gitleaks detect` against the already-checked-out local git history. **This path never references `octokit` or `GITHUB_TOKEN` at all.**
+- For a `pull_request`-triggered run specifically, the action calls a *different* function, `ScanPullRequest()`, which opens with:
+  ```js
+  if (!process.env.GITHUB_TOKEN) {
+    core.error("🛑 GITHUB_TOKEN is now required to scan pull requests. ...");
+    process.exit(1);
+  }
+  ```
+  — an **unconditional** hard requirement, checked before anything about comments is considered. The token is used here to call `GET /repos/{owner}/{repo}/pulls/{pull_number}/commits`, fetching the PR's commit range via the GitHub API — this is how the action knows *what to scan* for a pull request at all, a separate and more fundamental need than posting a comment afterward.
+
+**Result**: `GITHUB_TOKEN` is **not removable** from this configuration. `GITLEAKS_ENABLE_COMMENTS: false` only suppresses the comment-posting sub-feature; it has no effect on the commit-fetching requirement above, and the two are independent code paths. Because this workflow's `secret-scan` job triggers on both `push` *and* `pull_request` (per the `on:` block), removing the token would not reduce exposure — it would make the job **hard-fail with exit code 1 on every pull-request-triggered run**, which is a functional break, not a safer configuration.
+
+This doesn't change the "minimize credential exposure" goal in practice, though, for a reason worth being explicit about: `GITHUB_TOKEN` here is GitHub's own short-lived, automatically-issued, per-run token — not something stored in this repository's secrets, not something that can leak from *our* side, and not affected by anything discussed in LUM-004's "zero stored secrets" design goal. Keeping it costs nothing in exposure terms; removing it would only break a real feature. It remains unrelated to `GITLEAKS_LICENSE` (the separate, genuinely-optional paid key, required only for organization-owned repositories — this personal-account repo needs neither it nor any other configured secret).
 
 ### Design (full rewrite)
 
@@ -402,9 +527,9 @@ No backend, authentication system, or database is introduced. `tools/generate-cs
 
 ---
 
-## 12. Commit reference (corrected)
+## 12. Commit reference
 
-Immediately prior to this revision, `security-hardening` was at **`ad1dd94`** — the commit that introduced the original (Revision 1) version of this plan. `main` remained untouched at `efda9b2` throughout Revision 1 and remains so now. This revision will create a new commit on top of `ad1dd94`; that new commit's hash is not stated here in advance, for the same reason stating it in advance caused the original error — it will be reported after the commit exists, not predicted before.
+Revision 1 was committed as **`ad1dd94`**. Revision 2 was committed as **`616fa19`**, on top of it. `main` remained untouched at `efda9b2` throughout both and remains so now. This revision (3) creates a new commit on top of `616fa19`; consistent with the fix in item 8 of §0, that new commit's hash is not predicted here in advance — it will be reported in the response that follows this document, after the commit exists.
 
 ---
 
