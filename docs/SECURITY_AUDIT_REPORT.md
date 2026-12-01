@@ -19,9 +19,10 @@ Lumora Studio is a **fully static marketing website** (Next.js 16, App Router, `
 Within the surface that *does* exist — the static frontend, the one client-side form, the build/deploy pipeline, the public repository, and the secrets handled during this engagement — the audit found:
 
 - **No Critical or High severity findings.**
-- **2 Medium findings** (missing Content-Security-Policy header; no dedicated SAST/secret-scanning tooling in the build pipeline).
-- **3 Low findings** (no custom error boundary; an undisclosed first-party platform script; no CAPTCHA/rate-limit beyond the existing honeypot).
-- **1 informational item requiring the client's explicit acknowledgement**, not remediation: the GitHub repository is public by the client's own prior instruction in this engagement.
+- **2 Medium findings** (LUM-001: missing Content-Security-Policy header; LUM-004: no dedicated SAST/secret-scanning tooling in the build pipeline).
+- **2 Low findings** (LUM-002: no custom error boundary; LUM-003: an undisclosed first-party platform script *and* no CAPTCHA/rate-limit beyond the existing honeypot — two sub-points under one finding, not two findings).
+- **1 Informational finding** (LUM-005: the one `dangerouslySetInnerHTML` usage — reviewed and confirmed safe; recorded because the pattern must be inspected regardless of outcome, not because it is a weakness).
+- **Separately, 1 acknowledged item that is not a numbered finding at all**: the GitHub repository is public, by the client's own prior instruction in this engagement — not a vulnerability, recorded for completeness (§9).
 - **Dependency scan: 0 known vulnerabilities**, any severity, across both the application and the dev-tooling package, verified by running `npm audit` directly (not inferred).
 - **No secrets found anywhere** in the current codebase or in the full git history (all commits, all branches) — verified by direct scan, including the GitHub and Netlify personal access tokens used earlier in this engagement, confirmed never committed.
 
